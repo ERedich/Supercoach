@@ -1,0 +1,23 @@
+import './globals.css';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+export const metadata = { title: 'Supercoach (Next + Postgres)', description: 'Team coaching PWA' };
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <header className="sticky top-0 z-10 bg-white/80 backdrop-blur shadow-sm">
+          <nav className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+            <Link href="/" className="font-bold">🏈 Supercoach</Link>
+            <div className="flex gap-4 items-center">
+              <Link href="/calendar" className="hover:underline">Calendar</Link>
+              <Link href="/participation" className="hover:underline">Participation</Link>
+              <Link href="/admin" className="hover:underline">Admin</Link>
+              <Link href="/login" className="px-3 py-1 rounded-lg bg-sky-600 text-white">Login</Link>
+            </div>
+          </nav>
+        </header>
+        <main className="max-w-5xl mx-auto px-4 py-6">{children}</main>
+      </body>
+    </html>
+  );}

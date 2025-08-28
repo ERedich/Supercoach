@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  coach
+  player
+  manager
+}
+
+enum EventType {
+  training
+  game
+  meeting
+}
+
+enum ParticipationStatus {
+  yes
+  no
+  maybe
+}
+
+model User {
+  id           String @id @default(cuid())
+  email        String @unique
+  passwordHash String
+
+  firstName String?
+  lastName  String?
+  birthdate DateTime?
+  address   String?
+  remarks   String?
+  jerseyNr  String?
+  zipCode   String?
+  city      String?
+  isAdmin   Boolean   @default(false)
+
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  memberships    TeamMembership[]
+  participations Participation[]
+}
+
+model Team {
+  id        String   @id @default(cuid())
+  name      String
+  seasonId  String?
+  clubId    String?
+  createdAt DateTime @default(now())
+
+  members TeamMembership[]
+  events  Event[]
+}
+
+model TeamMembership {
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String
+  role      Role     @default(player)
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+}
+
+model Event {
+  id        String    @id @default(cuid())
+  teamId    String
+  type      EventType @default(training)
+  startsAt  DateTime
+  endsAt    DateTime
+  rrule     String?
+  location  String?
+  notes     String?
+  capacity  Int?
+  createdAt DateTime  @default(now())
+
+  team           Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  participations Participation[]
+}
+
+model Participation {
+  id        String              @id @default(cuid())
+  eventId   String
+  userId    String
+  status    ParticipationStatus @default(maybe)
+  comment   String?
+  updatedAt DateTime            @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}

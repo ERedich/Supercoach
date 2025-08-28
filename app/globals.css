@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Full-height layout */
+html, body { height: 100%; }
+body { min-height: 100vh; }
+* { box-sizing: border-box; }

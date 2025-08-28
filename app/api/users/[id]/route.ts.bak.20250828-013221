@@ -1,0 +1,85 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import * as bcrypt from 'bcryptjs';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions } from '@/lib/session';
+
+type GuardOk = { userId: string; demoTeamId: string };
+type GuardFail = { error: string; status: number };
+
+async function requireCoach(): Promise<GuardOk | GuardFail> {
+  const session = await getIronSession<{ user?: { id: string } }>(cookies(), sessionOptions);
+  if (!session.user) return { error: 'Unauthorized', status: 401 };
+
+  const demoTeamId = process.env.DEMO_TEAM_ID || '000000000000000000000000';
+  const me = await prisma.teamMembership.findUnique({
+    where: { teamId_userId: { teamId: demoTeamId, userId: session.user.id } },
+    select: { role: true },
+  });
+  if (!me || me.role !== 'coach') return { error: 'Forbidden', status: 403 };
+
+  return { userId: session.user.id, demoTeamId };
+}
+
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const guard = await requireCoach();
+  if ('error' in guard) return NextResponse.json({ error: guard.error }, { status: guard.status });
+
+  const user = await prisma.user.findUnique({
+    where: { id: params.id },
+    select: {
+      id: true, email: true,
+      firstName: true, lastName: true, birthdate: true,
+      address: true, remarks: true, jerseyNr: true,
+      zipCode: true, city: true,
+    }
+  });
+  if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return NextResponse.json(user);
+}
+
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const guard = await requireCoach();
+  if ('error' in guard) return NextResponse.json({ error: guard.error }, { status: guard.status });
+
+  const body = await req.json().catch(() => ({}));
+  const {
+    email, password,
+    firstName, lastName, birthdate, address, remarks, jerseyNr, zipCode, city,
+  } = body || {};
+
+  const data: any = {
+    firstName: typeof firstName === 'string' || firstName === null ? firstName : undefined,
+    lastName: typeof lastName === 'string' || lastName === null ? lastName : undefined,
+    address: typeof address === 'string' || address === null ? address : undefined,
+    remarks: typeof remarks === 'string' || remarks === null ? remarks : undefined,
+    jerseyNr: typeof jerseyNr === 'string' || jerseyNr === null ? jerseyNr : undefined,
+    zipCode: typeof zipCode === 'string' || zipCode === null ? zipCode : undefined,
+    city: typeof city === 'string' || city === null ? city : undefined,
+  };
+
+  if (typeof email === 'string' && email.length) data.email = email;
+  if (birthdate !== undefined) data.birthdate = birthdate ? new Date(birthdate) : null;
+  if (typeof password === 'string' && password.length) data.passwordHash = await bcrypt.hash(password, 10);
+
+  const updated = await prisma.user.update({
+    where: { id: params.id },
+    data,
+    select: { id: true }
+  });
+
+  return NextResponse.json({ ok: true, id: updated.id });
+}
+
+export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+  const guard = await requireCoach();
+  if ('error' in guard) return NextResponse.json({ error: guard.error }, { status: guard.status });
+
+  if (guard.userId === params.id) {
+    return NextResponse.json({ error: 'You cannot delete your own account.' }, { status: 400 });
+  }
+
+  await prisma.user.delete({ where: { id: params.id } });
+  return NextResponse.json({ ok: true });
+}

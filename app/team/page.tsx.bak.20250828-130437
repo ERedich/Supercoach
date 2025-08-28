@@ -1,0 +1,73 @@
+'use client';
+import { useEffect, useState } from 'react';
+
+type Team = { id: string; name: string };
+
+export default function TeamPage() {
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function load() {
+    const res = await fetch('/api/teams', { cache: 'no-store' });
+    if (res.ok) {
+      setTeams(await res.json());
+    }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function createTeam(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!name.trim()) { setError('Name required'); return; }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/teams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(d.error || 'Failed to create'); }
+      else { setName(''); await load(); }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="max-w-2xl">
+      <h1 className="text-2xl font-semibold mb-4">Teams</h1>
+
+      <form onSubmit={createTeam} className="flex gap-2 mb-4">
+        <input className="border rounded px-3 py-2 flex-1" placeholder="Team name" value={name} onChange={e=>setName(e.target.value)} />
+        <button className="px-3 py-2 rounded bg-sky-600 text-white disabled:opacity-60" disabled={loading} type="submit">
+          {loading ? 'Creating…' : 'Create'}
+        </button>
+      </form>
+      {error && <p className="text-red-600 text-sm mb-2">{error}</p>}
+
+      <div className="border rounded-xl overflow-hidden">
+        <table className="w-full text-left">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="p-2">Name</th>
+              <th className="p-2">ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            {teams.map(t => (
+              <tr key={t.id} className="border-t">
+                <td className="p-2">{t.name}</td>
+                <td className="p-2 text-xs text-gray-500">{t.id}</td>
+              </tr>
+            ))}
+            {teams.length === 0 && <tr><td className="p-3 text-gray-600" colSpan={2}>No teams yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
