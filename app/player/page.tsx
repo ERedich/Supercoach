@@ -34,7 +34,7 @@ export default function Player() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Player Profile</h1>
-      <div className="grid gap-2 max-w-none
+      <div className="grid gap-2 max-w-none">
         <label className="text-sm">First name</label>
         <input className="border rounded px-3 py-2"
                value={profile.firstName || ''} onChange={e=>setProfile({...profile, firstName:e.target.value})} />
